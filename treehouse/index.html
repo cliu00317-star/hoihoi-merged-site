@@ -78,6 +78,22 @@
   @media (prefers-reduced-motion: reduce) {
     .aura::after { animation: none; }
   }
+
+  /* 帽子蹦跳：加大幅度（更高弹起 + 更大摆角 + 更明显挤压回弹） */
+  .floating-hat-img:not(.is-static) {
+    animation: hh-hat-bounce-big 1.5s ease-in-out infinite !important;
+  }
+  @keyframes hh-hat-bounce-big {
+    0%, 100% { transform: rotate(0deg) translateY(0) scale(1); }
+    16% { transform: rotate(-10deg) translateY(3px) scale(1.14, 0.86); }
+    34% { transform: rotate(10deg) translateY(-18px) scale(0.9, 1.12); }
+    52% { transform: rotate(-7deg) translateY(-5px) scale(1.08, 0.94); }
+    68% { transform: rotate(5deg) translateY(-11px) scale(0.97, 1.03); }
+    84% { transform: rotate(-3deg) translateY(-2px) scale(1.02, 0.99); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .floating-hat-img:not(.is-static) { animation: none !important; }
+  }
 </style>
     <a class="hh-back" href="../index.html" aria-label="返回嗨嗨介绍页">← 介绍页</a>
   </body>
