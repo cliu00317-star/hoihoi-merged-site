@@ -43,4 +43,5 @@
 
 ## 常见问题和预防
 - `503 {"error":"数据库未配置"}`：`DATABASE_URL` 未注入 → pool 为 null，API 不可用；静态页仍正常。定位时先确认环境变量是否注入，不是代码 bug。
+- 部署构建失败 `npm error Exit handler never called!`：`build.sh` **不要硬编码 `--registry`**（如 `https://registry.npmjs.org`），否则会绕过平台注入的镜像配置（本地 npm 默认 registry 是 npmmirror），构建沙箱直连公网官方源失败时 npm 会以该错误崩溃而非报网络错误。npm 默认 `replace-registry-host=npmjs` 会自动把 lockfile 中 npmjs.org 的 tarball 地址替换为配置镜像，无需改动 lockfile。
 - 直接双击 `file://` 打开页面会导致视频/模块脚本失败，需经 HTTP 服务访问。
