@@ -59,7 +59,26 @@
 
       /* 互动光圈：只保留外围动态光圈，隐藏中心的蝴蝶剪影符号 */
       .aura-fairy { display: none !important; }
-    </style>
+    
+  /* 互动光圈中心符号：魔法四角星，与光圈同色系，轻柔呼吸 */
+  .aura { aspect-ratio: 1 / 1; }
+  .aura::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%25%27%20stop-color%3D%27%23ffffff%27%2F%3E%3Cstop%20offset%3D%2755%25%27%20stop-color%3D%27%23efe6ff%27%2F%3E%3Cstop%20offset%3D%27100%25%27%20stop-color%3D%27%23b79cf5%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%27M50%204C53.6%2034.5%2065.5%2046.4%2096%2050%2065.5%2053.6%2053.6%2065.5%2050%2096%2046.4%2065.5%2034.5%2053.6%204%2050%2034.5%2046.4%2046.4%2034.5%2050%204Z%27%20fill%3D%27url%28%23g%29%27%2F%3E%3C%2Fsvg%3E") center / 28% 28% no-repeat;
+    filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 9px rgba(186, 156, 255, 0.6));
+    animation: hh-aura-spark 3.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes hh-aura-spark {
+    0%, 100% { opacity: 0.78; transform: scale(0.88); }
+    50% { opacity: 1; transform: scale(1.06); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aura::after { animation: none; }
+  }
+</style>
     <a class="hh-back" href="../index.html" aria-label="返回嗨嗨介绍页">← 介绍页</a>
   </body>
 </html>
