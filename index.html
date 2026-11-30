@@ -207,7 +207,7 @@
 
   function leave(url, x, y) {
     try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
-    if (reduce || !el) { location.hruf = url; return; }
+    if (reduce || !el) { location.href = url; return; }
     el.style.setProperty('--hh-x', (x || window.innerWidth / 2) + 'px');
     el.style.setProperty('--hh-y', (y || window.innerHeight / 2) + 'px');
     el.classList.add('hh-out');
