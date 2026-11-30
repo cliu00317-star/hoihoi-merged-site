@@ -2,8 +2,20 @@
 requires = [ "nodejs-24" ]
 project_type = "web"
 version = "0.1.9"
+sub_id = "0ab00585"
+name = "hoihoi-merged-site"
+
+[preview]
+preview_enable = "enabled"
 
 [deploy]
 build = [ "bash", "./scripts/build.sh" ]
 run = [ "bash", "./scripts/start.sh" ]
 deps = [ "git" ]
+
+[deploy.profile]
+kind = "service"
+flavor = "web"
+
+[subprojects]
+path = ["."]
