@@ -94,6 +94,23 @@
   @media (prefers-reduced-motion: reduce) {
     .floating-hat-img:not(.is-static) { animation: none !important; }
   }
+
+/* 活动配图：按文章宽度完整展示（单列、不裁剪） */
+.review-gallery {
+  grid-template-columns: 1fr !important;
+  gap: 12px !important;
+}
+.review-gallery img {
+  display: block !important;
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+  -o-object-fit: contain !important;
+  object-fit: contain !important;
+  margin: 0 auto !important;
+  border-radius: 12px !important;
+}
 </style>
     <a class="hh-back" href="../index.html" aria-label="返回嗨嗨介绍页">← 介绍页</a>
   </body>
