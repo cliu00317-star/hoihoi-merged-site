@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HoiHoi 嗨嗨</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Serif+JP:wght@200;300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+    <script type="module" crossorigin src="./assets/index-BN8Z4l1r.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DDA2J7rl.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  <!-- ===== 嗨嗨奇妙屋入口 CTA（追加于介绍页尾部） ===== -->
+<section id="hh-gate" aria-labelledby="hh-gate-title">
+  <div class="hh-gate-inner">
+    <p class="hh-gate-kicker">NEXT CHAPTER</p>
+    <h2 class="hh-gate-title" id="hh-gate-title">嗨嗨奇妙屋</h2>
+    <p class="hh-gate-sub">HoiHoi Wonder House</p>
+    <p class="hh-gate-desc">
+      推开树屋的门，魔法帽、摩天轮上的帽帽、玻璃房里的咔咔都在等你。<br />
+      上层是创意工作坊，下层是会客厅——和小动物聊聊，逛逛活动回顾与灵感墙。
+    </p>
+    <a class="hh-gate-btn" href="./treehouse/index.html" id="hh-gate-btn">
+      <span class="hh-gate-btn-text">访问嗨嗨奇妙屋</span>
+      <svg class="hh-gate-btn-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none">
+        <path d="M5 12h13M12 5l7 7-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </a>
+    <p class="hh-gate-note">进入后可与小动物对话，也可回到这一页继续读嗨嗨的故事</p>
+  </div>
+</section>
+
+<style>
+  #hh-gate {
+    position: relative;
+    z-index: 5;
+    padding: clamp(64px, 12vh, 132px) 24px clamp(56px, 10vh, 104px);
+    background: radial-gradient(115% 85% at 50% 6%, rgba(214, 178, 122, 0.11), rgba(0, 0, 0, 0) 62%);
+    color: #fff;
+    text-align: center;
+    font-family: "Noto Serif JP", "Noto Sans JP", serif;
+  }
+  #hh-gate::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: min(520px, 68vw);
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(214, 178, 122, 0.34), rgba(255, 255, 255, 0));
+  }
+  #hh-gate .hh-gate-inner {
+    max-width: 660px;
+    margin: 0 auto;
+  }
+  #hh-gate .hh-gate-kicker {
+    margin: 0 0 18px;
+    font-family: "Space Mono", monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.42);
+  }
+  #hh-gate .hh-gate-title {
+    margin: 0;
+    font-family: "Noto Serif JP", serif;
+    font-weight: 300;
+    font-size: clamp(1.9rem, 5vw, 3rem);
+    letter-spacing: 0.16em;
+    line-height: 1.3;
+    color: #fdf9f1;
+  }
+  #hh-gate .hh-gate-sub {
+    margin: 12px 0 0;
+    font-family: "EB Garamond", serif;
+    font-style: italic;
+    font-size: clamp(0.95rem, 2vw, 1.1rem);
+    letter-spacing: 0.1em;
+    color: rgba(214, 178, 122, 0.85);
+  }
+  #hh-gate .hh-gate-desc {
+    margin: 26px 0 0;
+    font-size: 0.92rem;
+    line-height: 2.05;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.62);
+  }
+  #hh-gate .hh-gate-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 40px;
+    padding: 16px 34px;
+    border-radius: 9999px;
+    background: #faf3e7;
+    color: #43352a;
+    font-family: "Noto Sans JP", sans-serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.12em;
+    text-decoration: none;
+    box-shadow: 0 0 0 1px rgba(214, 178, 122, 0.5), 0 18px 40px -18px rgba(214, 178, 122, 0.65);
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease, background 0.35s ease;
+  }
+  #hh-gate .hh-gate-btn:hover,
+  #hh-gate .hh-gate-btn:focus-visible {
+    transform: translateY(-3px);
+    background: #fffdf8;
+    box-shadow: 0 0 0 1px rgba(214, 178, 122, 0.9), 0 24px 52px -20px rgba(214, 178, 122, 0.95);
+    outline: none;
+  }
+  #hh-gate .hh-gate-btn-arrow {
+    width: 18px;
+    height: 18px;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  #hh-gate .hh-gate-btn:hover .hh-gate-btn-arrow,
+  #hh-gate .hh-gate-btn:focus-visible .hh-gate-btn-arrow {
+    transform: translateX(4px);
+  }
+  #hh-gate .hh-gate-note {
+    margin: 22px 0 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.34);
+  }
+  @media (max-width: 640px) {
+    #hh-gate .hh-gate-desc { font-size: 0.84rem; line-height: 1.95; }
+    #hh-gate .hh-gate-btn { padding: 15px 26px; font-size: 0.9rem; }
+  }
+</style>
+
+<script>
+  (function () {
+    function mount() {
+      var gate = document.getElementById('hh-gate');
+      if (!gate) return;
+      var footer = document.querySelector('footer');
+      if (footer && footer.parentNode) {
+        footer.parentNode.insertBefore(gate, footer);
+        footer.style.marginTop = '0';
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mount);
+    } else {
+      mount();
+    }
+    var tries = 0;
+    var timer = setInterval(function () {
+      mount();
+      if (++tries > 40) clearInterval(timer);
+    }, 250);
+  })();
+</script>
+</body>
+</html>

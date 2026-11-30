@@ -1,0 +1,17 @@
+{
+  "name": "hoihoi-merged-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HoiHoi intro + Wonder House merged site with admin API",
+  "scripts": {
+    "build": "bash ./scripts/build.sh",
+    "start": "bash ./scripts/start.sh"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "pg": "^8.16.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
