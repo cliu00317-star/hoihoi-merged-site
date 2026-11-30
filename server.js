@@ -290,11 +290,18 @@ const MIME = {
   '.map': 'application/json; charset=utf-8',
 };
 
+function cacheControlFor(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === '.html') return 'no-cache, must-revalidate';
+  if (filePath.includes('/assets/') && /-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(filePath)) return 'public, max-age=31536000, immutable';
+  return 'public, max-age=3600';
+}
+
 function sendIndex(res) {
   const idx = path.join(ROOT, 'index.html');
   fs.readFile(idx, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not Found'); }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length, 'Cache-Control': 'no-cache, must-revalidate' });
     res.end(buf);
   });
 }
@@ -318,13 +325,13 @@ function sendStatic(filePath, req, res) {
         'Content-Range': `bytes ${start}-${end}/${stat.size}`,
         'Accept-Ranges': 'bytes',
         'Content-Length': end - start + 1,
-        'Cache-Control': 'public, max-age=86400',
+        'Cache-Control': cacheControlFor(filePath),
       });
       return fs.createReadStream(filePath, { start, end }).pipe(res);
     }
     res.writeHead(200, {
       'Content-Type': type, 'Content-Length': stat.size,
-      'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400',
+      'Accept-Ranges': 'bytes', 'Cache-Control': cacheControlFor(filePath),
     });
     fs.createReadStream(filePath).pipe(res);
   });

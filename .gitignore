@@ -87,6 +87,9 @@ logs/
 *.xlsx
 *.csv
 
+# 上线所需的视频（此前被 *.mp4 忽略，重新纳入）
+!videos/*.mp4
+
 # Preview files
 .preview
 
