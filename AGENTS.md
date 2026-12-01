@@ -15,7 +15,7 @@
 .
 ├── index.html          # 介绍页入口（底部 CTA → treehouse/index.html）
 ├── assets/ images/ videos/ audio/   # 介绍页资源
-├── treehouse/          # 奇妙屋（含 index.html、admin.html、assets/、bgm/）
+├── treehouse/          # 奇妙屋（含 index.html、admin.html、stickers-admin.html、assets/、bgm/）
 ├── server.js           # 静态服务 + API（含 Postgres schema 建表、会话、上传）
 └── scripts/
     ├── build.sh        # npm install --omit=dev
@@ -25,8 +25,9 @@
 ## 关键入口 / 核心模块
 - `server.js`：唯一后端入口。
   - 端口：`DEPLOY_RUN_PORT || PORT || 5000`，绑定 `0.0.0.0`。
-  - 数据库：`DATABASE_URL` 未设置时 `pool = null`，所有 `/api/*` 返回 503 `数据库未配置`，静态页不受影响；设置后启动时幂等建表（admin_users / admin_sessions / treehouse_events / treehouse_files / treehouse_media / treehouse_showcases）。
-  - API 清单：`GET/POST /api/events`、`PUT/DELETE /api/events/:id`、`GET /api/media`、`GET /api/showcases`、`GET /api/files/:id`；管理端 `GET /api/admin/status`、`POST /api/admin/setup|login|logout`、`GET /api/admin/me`、`GET/POST /api/admin/showcases`、`POST /api/admin/showcases/media`、`PUT/DELETE /api/admin/showcases/:id`、`POST /api/admin/media`、`POST /api/admin/media/reorder`、`DELETE /api/admin/media/:id`。
+  - 数据库：`DATABASE_URL` 未设置时 `pool = null`，所有 `/api/*` 返回 503 `数据库未配置`，静态页不受影响；设置后启动时幂等建表（admin_users / admin_sessions / treehouse_events / treehouse_files / treehouse_media / treehouse_showcases / treehouse_sticker_series / treehouse_stickers）。
+  - API 清单：`GET/POST /api/events`、`PUT/DELETE /api/events/:id`、`GET /api/media`、`GET /api/showcases`、`GET /api/files/:id`、`GET /api/stickers`、`GET /api/stickers/zip?target=`；管理端 `GET /api/admin/status`、`POST /api/admin/setup|login|logout`、`GET /api/admin/me`、`GET/POST /api/admin/showcases`、`POST /api/admin/showcases/media`、`PUT/DELETE /api/admin/showcases/:id`、`POST /api/admin/media`、`POST /api/admin/media/reorder`、`DELETE /api/admin/media/:id`、表情包 `GET /api/admin/stickers`、`POST /api/admin/sticker-series`（含 `/reorder`、`/:id/cover`、`/:id` PUT/DELETE）、`POST /api/admin/stickers/upload|reorder`、`/:id` PUT/DELETE。
+  - 表情包存储：图片字节存 `treehouse_files`（`/api/files/:id` 访问），系列/归属在 `treehouse_sticker_series`（series_id 为 null 表示原始形象库）与 `treehouse_stickers`；后台管理页 `treehouse/stickers-admin.html`，前台 `/api/stickers` 返回结构兼容旧静态目录（original.files[].url / series[].id/title/count/cover/files），故 treehouse/index.html 无需改动。
 - 鉴权：cookie 会话（`treehouse_sid`，HttpOnly），密码 scrypt 加盐，登录 8 次/10 分钟限流。
 
 ## 运行与预览
