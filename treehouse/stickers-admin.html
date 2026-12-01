@@ -180,8 +180,9 @@
         h1 { font-size: 22px; }
         .panel { padding: 15px; border-radius: 18px; }
         .grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; }
-        .card { align-items: flex-start; }
-        .card .cover { flex-basis: 56px; width: 56px; height: 56px; }
+        .card { flex-direction: column; align-items: stretch; gap: 10px; }
+        .card .cover { flex-basis: auto; width: 58px; height: 58px; }
+        .card .ops button { min-height: 34px; padding: 0 13px; }
       }
     </style>
   </head>
@@ -206,8 +207,8 @@
         </div>
 
         <section id="tab-series">
-          <div class="panel" id="series-new">
-            <div class="newrow">
+          <div class="panel">
+            <div class="newrow" id="series-new">
               <input id="new-title" maxlength="40" placeholder="新系列名称，例如：开心日常 / 节日祝福" />
               <button class="btn primary" id="create-series" type="button">新建系列</button>
             </div>
