@@ -86,6 +86,25 @@ create table if not exists treehouse_showcases (
   created_at timestamptz not null default now(),
   updated_at timestamptz
 );
+
+create table if not exists treehouse_sticker_series (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  cover_file_key uuid,
+  is_published boolean not null default true,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists treehouse_stickers (
+  id uuid primary key default gen_random_uuid(),
+  series_id uuid references treehouse_sticker_series(id) on delete cascade,
+  file_key uuid not null,
+  file_name text not null,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists treehouse_stickers_series_idx on treehouse_stickers (series_id, sort_order);
 `;
 
 async function ensureSchema() {
@@ -268,6 +287,33 @@ async function saveUpload(req) {
   });
 }
 
+async function saveUploadMulti(req, maxFiles = 40) {
+  return new Promise((resolve, reject) => {
+    let bb;
+    try {
+      bb = Busboy({ headers: req.headers, limits: { fileSize: MAX_UPLOAD, files: maxFiles } });
+    } catch (e) { return reject(Object.assign(new Error('上传格式错误'), { status: 400 })); }
+    const fields = {};
+    const files = [];
+    let tooLarge = false;
+    bb.on('field', (name, val) => { fields[name] = val; });
+    bb.on('file', (_name, stream, info) => {
+      const chunks = [];
+      stream.on('data', c => chunks.push(c));
+      stream.on('limit', () => { tooLarge = true; });
+      stream.on('end', () => {
+        files.push({ buffer: Buffer.concat(chunks), filename: info.filename, mimeType: info.mimeType });
+      });
+    });
+    bb.on('error', reject);
+    bb.on('finish', () => {
+      if (tooLarge) return reject(Object.assign(new Error('单个文件超过 30MB 限制'), { status: 413 }));
+      resolve({ fields, files });
+    });
+    req.pipe(bb);
+  });
+}
+
 async function storeFile(file) {
   const { rows } = await pool.query(
     'insert into treehouse_files (file_name, content_type, size, data) values ($1,$2,$3,$4) returning id',
@@ -347,56 +393,51 @@ function requireDb() {
   }
 }
 
-/* ---------------- 表情包素材库（静态目录 + 动态清单 / 打包下载） ---------------- */
+/* ---------------- 表情包素材库（数据库存储 + 动态清单 / 打包下载） ---------------- */
 
-const STICKER_ROOT = path.join(ROOT, 'treehouse', 'stickers');
-const STICKER_IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.apng', '.avif']);
-const isStickerImg = name => STICKER_IMG_EXT.has(path.extname(name).toLowerCase());
-const stickerUrl = rel => '/treehouse/stickers/' + rel.split('/').map(encodeURIComponent).join('/');
-
-async function readStickerDir(dir) {
-  try {
-    const list = await fs.promises.readdir(dir, { withFileTypes: true });
-    return list
-      .filter(d => d.isFile() && isStickerImg(d.name))
-      .map(d => d.name)
-      .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true }));
-  } catch {
-    return [];
-  }
-}
-
-async function listStickerLib() {
+async function listStickerLib(includeUnpublished) {
   const result = { original: { count: 0, files: [] }, series: [] };
 
-  const originFiles = await readStickerDir(path.join(STICKER_ROOT, 'original'));
-  result.original.count = originFiles.length;
-  result.original.files = originFiles.map(n => ({ name: n, url: stickerUrl('original/' + n) }));
+  const { rows: origRows } = await pool.query(
+    `select id, file_key, file_name from treehouse_stickers
+     where series_id is null order by sort_order asc, created_at asc`,
+  );
+  result.original = {
+    count: origRows.length,
+    files: origRows.map(r => ({ id: r.id, name: r.file_name, url: fileUrl(r.file_key) })),
+  };
 
-  let seriesDirs = [];
-  try {
-    seriesDirs = (await fs.promises.readdir(path.join(STICKER_ROOT, 'series'), { withFileTypes: true }))
-      .filter(d => d.isDirectory())
-      .map(d => d.name)
-      .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true }));
-  } catch { /* series 目录不存在时返回空 */ }
+  const { rows: seriesRows } = await pool.query(
+    `select id, title, cover_file_key, is_published, sort_order from treehouse_sticker_series
+     ${includeUnpublished ? '' : 'where is_published = true'}
+     order by sort_order asc, created_at asc`,
+  );
+  if (!seriesRows.length) return result;
 
-  for (const dirName of seriesDirs) {
-    const files = await readStickerDir(path.join(STICKER_ROOT, 'series', dirName));
-    if (!files.length) continue;
-    const coverFile = files.find(n => /^cover\./i.test(n));
-    const items = coverFile ? files.filter(n => n !== coverFile) : files;
-    if (!items.length) continue;
-    const title = dirName.replace(/^\d+[-_.\s]*/, '') || dirName;
-    result.series.push({
-      id: dirName,
-      title,
-      count: items.length,
-      cover: stickerUrl('series/' + dirName + '/' + (coverFile || items[0])),
-      files: items.map(n => ({ name: n, url: stickerUrl('series/' + dirName + '/' + n) })),
-    });
+  const { rows: itemRows } = await pool.query(
+    `select id, series_id, file_key, file_name from treehouse_stickers
+     where series_id = any($1::uuid[]) order by sort_order asc, created_at asc`,
+    [seriesRows.map(r => r.id)],
+  );
+  const bySeries = new Map();
+  for (const r of itemRows) {
+    if (!bySeries.has(r.series_id)) bySeries.set(r.series_id, []);
+    bySeries.get(r.series_id).push({ id: r.id, name: r.file_name, url: fileUrl(r.file_key), file_key: r.file_key });
   }
 
+  for (const sr of seriesRows) {
+    const files = bySeries.get(sr.id) || [];
+    if (!files.length && !includeUnpublished) continue;
+    result.series.push({
+      id: sr.id,
+      title: sr.title,
+      is_published: sr.is_published,
+      sort_order: sr.sort_order,
+      count: files.length,
+      cover: sr.cover_file_key ? fileUrl(sr.cover_file_key) : (files[0] ? files[0].url : null),
+      files: files.map(f => ({ id: f.id, name: f.name, url: f.url })),
+    });
+  }
   return result;
 }
 
@@ -462,39 +503,60 @@ function buildStickerZip(entries) {
   return Buffer.concat([...parts, centralBuf, end]);
 }
 
-async function collectStickerFiles(dir, prefix, out) {
-  const items = await fs.promises.readdir(dir, { withFileTypes: true });
-  for (const item of items) {
-    const full = path.join(dir, item.name);
-    if (item.isDirectory()) await collectStickerFiles(full, prefix + item.name + '/', out);
-    else if (isStickerImg(item.name)) out.push({ name: prefix + item.name, data: await fs.promises.readFile(full) });
-  }
+function uniqueZipNames(entries) {
+  const used = new Map();
+  return entries.map(e => {
+    const key = e.name.toLowerCase();
+    const n = used.get(key) || 0;
+    used.set(key, n + 1);
+    if (!n) return e;
+    const dot = e.name.lastIndexOf('.');
+    const base = dot > 0 ? e.name.slice(0, dot) : e.name;
+    const ext = dot > 0 ? e.name.slice(dot) : '';
+    return { ...e, name: base + '-' + (n + 1) + ext };
+  });
 }
 
 async function sendStickerZip(res, target) {
-  const clean = String(target || 'original').replace(/\\/g, '/').replace(/\.\.+/g, '');
-  const dir = path.join(STICKER_ROOT, clean);
-  if (!dir.startsWith(STICKER_ROOT + path.sep)) throw Object.assign(new Error('非泊路径'), { status: 400 });
+  const raw = String(target || 'original').replace(/^series\//, '');
+  let entries = [];
+  let baseName = 'HoiHoi-表情包';
 
-  const entries = [];
-  try {
-    await collectStickerFiles(dir, '', entries);
-  } catch {
-    throw Object.assign(new Error('素材目录不存在'), { status: 404 });
+  if (raw === 'original') {
+    const { rows } = await pool.query(
+      `select s.file_name, f.data from treehouse_stickers s
+       join treehouse_files f on f.id = s.file_key
+       where s.series_id is null order by s.sort_order asc, s.created_at asc`,
+    );
+    entries = rows.map(r => ({ name: r.file_name, data: r.data }));
+    baseName = 'HoiHoi-原始形象库';
+  } else {
+    if (!/^[0-9a-f-]{36}$/i.test(raw)) throw Object.assign(new Error('参数错误'), { status: 400 });
+    const { rows: sRows } = await pool.query(
+      'select id, title from treehouse_sticker_series where id = $1', [raw],
+    );
+    if (!sRows.length) throw Object.assign(new Error('系列不存在'), { status: 404 });
+    const { rows } = await pool.query(
+      `select s.file_name, f.data from treehouse_stickers s
+       join treehouse_files f on f.id = s.file_key
+       where s.series_id = $1 order by s.sort_order asc, s.created_at asc`,
+      [raw],
+    );
+    entries = rows.map(r => ({ name: r.file_name, data: r.data }));
+    baseName = 'HoiHoi-' + sRows[0].title;
   }
+
   if (!entries.length) throw Object.assign(new Error('该库暂无素材'), { status: 404 });
 
-  const zip = buildStickerZip(entries);
-  const baseName = clean === 'original' ? 'HoiHoi-原始形象库' : (clean.split('/').pop() || 'stickers');
+  const zip = buildStickerZip(uniqueZipNames(entries));
   res.writeHead(200, {
     'Content-Type': 'application/zip',
     'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(baseName + '.zip'),
     'Content-Length': zip.length,
-    'Cache-Control': 'public, max-age=600',
+    'Cache-Control': 'no-store',
   });
   res.end(zip);
 }
-
 
 async function handleApi(req, res, pathname, query) {
   const method = req.method.toUpperCase();
@@ -723,6 +785,156 @@ async function handleApi(req, res, pathname, query) {
     if (!admin) return json(res, 401, { error: '请先登录' });
     const { rows } = await pool.query('delete from treehouse_media where id = $1 returning file_key', [m[1]]);
     if (rows.length) await pool.query('delete from treehouse_files where id = $1', [rows[0].file_key]);
+    return json(res, 200, { ok: true });
+  }
+
+  /* 管理：表情包系列与素材 */
+  if (pathname === '/api/admin/stickers' && method === 'GET') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    return json(res, 200, await listStickerLib(true));
+  }
+  if (pathname === '/api/admin/sticker-series' && method === 'POST') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const b = await readJson(req);
+    const title = String(b.title || '').trim();
+    if (!title) return json(res, 400, { error: '请填写系列名称' });
+    const { rows: maxRows } = await pool.query('select coalesce(max(sort_order),0)+1 as next from treehouse_sticker_series');
+    const { rows } = await pool.query(
+      'insert into treehouse_sticker_series (title, sort_order) values ($1,$2) returning id, title, is_published, sort_order',
+      [title.slice(0, 40), maxRows[0].next],
+    );
+    return json(res, 200, { series: rows[0] });
+  }
+  if (pathname === '/api/admin/sticker-series/reorder' && method === 'POST') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const b = await readJson(req);
+    const ids = Array.isArray(b.ids) ? b.ids : [];
+    for (let i = 0; i < ids.length; i++) {
+      await pool.query('update treehouse_sticker_series set sort_order = $2 where id = $1', [ids[i], i]);
+    }
+    return json(res, 200, { ok: true });
+  }
+  m = pathname.match(/^\/api\/admin\/sticker-series\/([0-9a-f-]{36})\/cover$/i);
+  if (m && method === 'POST') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const b = await readJson(req);
+    const { rows } = await pool.query(
+      'select file_key from treehouse_stickers where id = $1 and series_id = $2', [String(b.sticker_id || ''), m[1]],
+    );
+    if (!rows.length) return json(res, 404, { error: '该表情不在此系列中' });
+    await pool.query('update treehouse_sticker_series set cover_file_key = $2 where id = $1', [m[1], rows[0].file_key]);
+    return json(res, 200, { ok: true });
+  }
+  m = pathname.match(/^\/api\/admin\/sticker-series\/([0-9a-f-]{36})$/i);
+  if (m && (method === 'PATCH' || method === 'PUT')) {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const b = await readJson(req);
+    const title = typeof b.title === 'string' ? b.title.trim().slice(0, 40) : null;
+    const { rows } = await pool.query(
+      `update treehouse_sticker_series set
+         title = coalesce($2, title),
+         is_published = coalesce($3, is_published),
+         sort_order = coalesce($4, sort_order)
+       where id = $1 returning id, title, is_published, sort_order`,
+      [m[1], title || null,
+       typeof b.is_published === 'boolean' ? b.is_published : null,
+       b.sort_order === undefined ? null : Number(b.sort_order)],
+    );
+    if (!rows.length) return json(res, 404, { error: '系列不存在' });
+    return json(res, 200, { series: rows[0] });
+  }
+  if (m && method === 'DELETE') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const { rows } = await pool.query('select file_key from treehouse_stickers where series_id = $1', [m[1]]);
+    await pool.query('delete from treehouse_stickers where series_id = $1', [m[1]]);
+    await pool.query('delete from treehouse_sticker_series where id = $1', [m[1]]);
+    if (rows.length) await pool.query('delete from treehouse_files where id = any($1::uuid[])', [rows.map(r => r.file_key)]);
+    return json(res, 200, { ok: true });
+  }
+  if (pathname === '/api/admin/stickers/upload' && method === 'POST') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const { fields, files } = await saveUploadMulti(req, 40);
+    if (!files.length) return json(res, 400, { error: '未收到文件' });
+    const seriesId = fields.series_id && fields.series_id !== 'original' ? String(fields.series_id) : null;
+    if (seriesId) {
+      const { rows } = await pool.query('select id from treehouse_sticker_series where id = $1', [seriesId]);
+      if (!rows.length) return json(res, 404, { error: '系列不存在' });
+    }
+    const { rows: maxRows } = await pool.query(
+      'select coalesce(max(sort_order),0)+1 as next from treehouse_stickers where series_id is not distinct from $1',
+      [seriesId],
+    );
+    let order = maxRows[0].next;
+    const added = [];
+    let firstKey = null;
+    for (const f of files) {
+      if (!String(f.mimeType || '').startsWith('image/')) continue;
+      const key = await storeFile(f);
+      if (!firstKey) firstKey = key;
+      const { rows } = await pool.query(
+        `insert into treehouse_stickers (series_id, file_key, file_name, sort_order)
+         values ($1,$2,$3,$4) returning id, file_name, sort_order`,
+        [seriesId, key, f.filename || 'image', order++],
+      );
+      added.push({ id: rows[0].id, name: rows[0].file_name, sort_order: rows[0].sort_order });
+    }
+    if (!added.length) return json(res, 400, { error: '只支持图片文件' });
+    if (seriesId && firstKey) {
+      await pool.query(
+        'update treehouse_sticker_series set cover_file_key = coalesce(cover_file_key, $2) where id = $1',
+        [seriesId, firstKey],
+      );
+    }
+    return json(res, 200, { added });
+  }
+  if (pathname === '/api/admin/stickers/reorder' && method === 'POST') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const b = await readJson(req);
+    const ids = Array.isArray(b.ids) ? b.ids : [];
+    for (let i = 0; i < ids.length; i++) {
+      await pool.query('update treehouse_stickers set sort_order = $2 where id = $1', [ids[i], i]);
+    }
+    return json(res, 200, { ok: true });
+  }
+  m = pathname.match(/^\/api\/admin\/stickers\/([0-9a-f-]{36})$/i);
+  if (m && (method === 'PATCH' || method === 'PUT')) {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const b = await readJson(req);
+    const name = typeof b.file_name === 'string' ? b.file_name.trim().slice(0, 80) : null;
+    const { rows } = await pool.query(
+      'update treehouse_stickers set file_name = coalesce($2, file_name) where id = $1 returning id, file_name',
+      [m[1], name || null],
+    );
+    if (!rows.length) return json(res, 404, { error: '表情不存在' });
+    return json(res, 200, { sticker: rows[0] });
+  }
+  if (m && method === 'DELETE') {
+    const admin = await currentAdmin(req);
+    if (!admin) return json(res, 401, { error: '请先登录' });
+    const { rows } = await pool.query(
+      'delete from treehouse_stickers where id = $1 returning file_key, series_id', [m[1]],
+    );
+    if (!rows.length) return json(res, 404, { error: '表情不存在' });
+    const fk = rows[0].file_key;
+    const sid = rows[0].series_id;
+    await pool.query('delete from treehouse_files where id = $1', [fk]);
+    if (sid) {
+      await pool.query('update treehouse_sticker_series set cover_file_key = null where id = $1 and cover_file_key = $2', [sid, fk]);
+      await pool.query(
+        `update treehouse_sticker_series s set cover_file_key = (
+           select file_key from treehouse_stickers where series_id = s.id order by sort_order asc, created_at asc limit 1)
+         where s.id = $1 and s.cover_file_key is null`, [sid],
+      );
+    }
     return json(res, 200, { ok: true });
   }
 
