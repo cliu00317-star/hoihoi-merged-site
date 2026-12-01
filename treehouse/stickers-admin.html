@@ -156,12 +156,14 @@
         background: var(--accent); color: rgb(56 42 28);
       }
       .cell .name { padding: 7px 9px 4px; font-size: 12px; color: var(--ink-soft); word-break: break-all; }
-      .cell .ops { display: flex; gap: 4px; padding: 0 7px 8px; flex-wrap: wrap; }
+      .cell .ops { display: flex; gap: 4px; padding: 0 7px 8px; flex-wrap: nowrap; }
+      .cell .ops + .ops { padding-top: 0; }
       .cell .ops button {
         flex: 1 1 auto; min-height: 28px; padding: 0 7px; border-radius: 8px; cursor: pointer;
         border: 1px solid var(--line); background: var(--paper); color: var(--ink);
-        font-size: 11.5px; font-weight: 600;
+        font-size: 11.5px; font-weight: 600; white-space: nowrap;
       }
+      .cell .ops button.cur { background: var(--accent-2); color: var(--ink-soft); cursor: default; }
       .cell .ops button:disabled { opacity: 0.35; cursor: default; }
       .cell .ops button.danger { color: var(--danger); border-color: rgb(178 78 62 / 0.3); background: #fff; }
 
@@ -205,7 +207,7 @@
 
         <section id="tab-series">
           <div class="panel">
-            <div class="newrow">
+            <div class="newrow" id="series-new">
               <input id="new-title" maxlength="40" placeholder="新系列名称，例如：开心日常 / 节日祝福" />
               <button class="btn primary" id="create-series" type="button">新建系列</button>
             </div>
@@ -302,6 +304,8 @@
           if (!cur) state.openSeries = null;
           wrap.hidden = !!cur;
           box.hidden = !cur;
+          var newRow = document.getElementById('series-new');
+          if (newRow) newRow.hidden = !!cur;
           if (cur) { renderDetail(cur); return; }
 
           var list = state.data.series || [];
@@ -343,7 +347,11 @@
                 '</div>' +
                 '<div class="name">' + esc(f.name) + '</div>' +
                 '<div class="ops">' +
-                  (isCover ? '' : '<button type="button" data-act="cover" data-id="' + f.id + '">设为封面</button>') +
+                  (isCover
+                    ? '<button type="button" class="cur" disabled>当前封面</button>'
+                    : '<button type="button" data-act="cover" data-id="' + f.id + '">设为封面</button>') +
+                '</div>' +
+                '<div class="ops">' +
                   '<button type="button" data-act="move" data-id="' + f.id + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
                   '<button type="button" data-act="move" data-id="' + f.id + '" data-dir="1"' + (i === s.files.length - 1 ? ' disabled' : '') + '>↓</button>' +
                   '<button type="button" class="danger" data-act="del-sticker" data-id="' + f.id + '">删除</button>' +
