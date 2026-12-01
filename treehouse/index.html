@@ -407,7 +407,11 @@
       '<div class="hh-sticker-series">' + list.map(function (s) {
         return '<div class="hh-sticker-series-item">' +
           '<img src="' + s.cover + '" alt="' + esc(s.title) + '" loading="lazy">' +
-          '<div class="hh-sticker-series-meta"><b>' + esc(s.title) + '</b><span>' + s.count + ' 张 · 透明底 PNG</span></div>' +
+          '<div class="hh-sticker-series-meta"><b>' + esc(s.title) + '</b><span>' + s.count + ' 张' + (function () {
+            var fs = s.files || [];
+            for (var k = 0; k < fs.length; k++) { if (!/\.png$/i.test(fs[k].name || '')) return ''; }
+            return fs.length ? ' · 透明底 PNG' : '';
+          })() + '</span></div>' +
           '<button type="button" class="hh-sticker-btn" data-act="open" data-id="' + esc(s.id) + '">查看</button>' +
           '<a class="hh-sticker-btn" href="' + zipHref('series/' + s.id) + '" download>整包</a>' +
         '</div>';

@@ -4,6 +4,8 @@ project_type = "web"
 version = "0.1.9"
 sub_id = "0ab00585"
 name = "hoihoi-merged-site"
+project_id = "7713803466283597864"
+app_id = "7714232701074538546"
 
 [preview]
 preview_enable = "enabled"
