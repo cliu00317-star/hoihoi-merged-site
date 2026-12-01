@@ -260,11 +260,22 @@ async function listShowcases(onlyPublished) {
   return rows.map(mapShowcase);
 }
 
+function decodeUploadName(name) {
+  const s = String(name == null ? '' : name).trim();
+  if (!s) return 'image';
+  if (/[^\x00-\xFF]/.test(s)) return s;
+  try {
+    const t = Buffer.from(s, 'latin1').toString('utf8');
+    if (!t.includes('\uFFFD') && t !== s) return t;
+  } catch { /* ignore */ }
+  return s;
+}
+
 async function saveUpload(req) {
   return new Promise((resolve, reject) => {
     let bb;
     try {
-      bb = Busboy({ headers: req.headers, limits: { fileSize: MAX_UPLOAD, files: 1 } });
+      bb = Busboy({ headers: req.headers, defParamCharset: 'utf8', limits: { fileSize: MAX_UPLOAD, files: 1 } });
     } catch (e) { return reject(Object.assign(new Error('上传格式错误'), { status: 400 })); }
     const fields = {};
     let file = null;
@@ -275,7 +286,7 @@ async function saveUpload(req) {
       stream.on('data', c => chunks.push(c));
       stream.on('limit', () => { tooLarge = true; });
       stream.on('end', () => {
-        file = { buffer: Buffer.concat(chunks), filename: info.filename, mimeType: info.mimeType };
+        file = { buffer: Buffer.concat(chunks), filename: decodeUploadName(info.filename), mimeType: info.mimeType };
       });
     });
     bb.on('error', reject);
@@ -291,7 +302,7 @@ async function saveUploadMulti(req, maxFiles = 40) {
   return new Promise((resolve, reject) => {
     let bb;
     try {
-      bb = Busboy({ headers: req.headers, limits: { fileSize: MAX_UPLOAD, files: maxFiles } });
+      bb = Busboy({ headers: req.headers, defParamCharset: 'utf8', limits: { fileSize: MAX_UPLOAD, files: maxFiles } });
     } catch (e) { return reject(Object.assign(new Error('上传格式错误'), { status: 400 })); }
     const fields = {};
     const files = [];
@@ -302,7 +313,7 @@ async function saveUploadMulti(req, maxFiles = 40) {
       stream.on('data', c => chunks.push(c));
       stream.on('limit', () => { tooLarge = true; });
       stream.on('end', () => {
-        files.push({ buffer: Buffer.concat(chunks), filename: info.filename, mimeType: info.mimeType });
+        files.push({ buffer: Buffer.concat(chunks), filename: decodeUploadName(info.filename), mimeType: info.mimeType });
       });
     });
     bb.on('error', reject);

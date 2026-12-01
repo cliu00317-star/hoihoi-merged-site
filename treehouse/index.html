@@ -259,10 +259,18 @@
   .hh-sticker-detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
   .hh-sticker-back { border: 0; background: transparent; color: rgb(110 90 71); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 10px; border-radius: 8px; }
   .hh-sticker-back:hover { background: rgb(247 232 208 / 0.8); }
-  .hh-sticker-entry { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, rgb(247 232 208 / 0.92), rgb(232 226 246 / 0.92)); border: 1px dashed rgb(201 155 106 / 0.6); }
-  .hh-sticker-entry > div { flex: 1; min-width: 0; }
+  .hh-sticker-entry { display: block; margin: 0 0 16px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, rgb(247 232 208 / 0.92), rgb(232 226 246 / 0.92)); border: 1px dashed rgb(201 155 106 / 0.6); }
+  .hh-sticker-entry-head { display: flex; align-items: center; gap: 12px; }
+  .hh-sticker-entry-head > div { flex: 1; min-width: 0; }
   .hh-sticker-entry b { display: block; font-size: 13px; color: rgb(67 53 42); }
   .hh-sticker-entry p { margin: 2px 0 0; font-size: 12px; color: rgb(110 90 71); }
+  .hh-sticker-strip { display: flex; align-items: center; gap: 8px; margin-top: 11px; overflow-x: auto; padding: 1px 0 3px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .hh-sticker-strip::-webkit-scrollbar { display: none; }
+  .hh-sticker-strip a { flex: 0 0 auto; width: 60px; height: 60px; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: rgb(255 255 255 / 0.78); border: 1px solid rgb(201 155 106 / 0.35); text-decoration: none; transition: transform .18s ease, box-shadow .18s ease; }
+  .hh-sticker-strip a:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgb(120 92 60 / 0.18); }
+  .hh-sticker-strip img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .hh-sticker-strip a.hh-sticker-more { font-size: 12px; font-weight: 700; color: rgb(110 90 71); border-style: dashed; }
+  .hh-sticker-strip .hh-sticker-stub { font-size: 12px; color: rgb(110 90 71); padding: 6px 2px; }
   @media (max-width: 520px) {
     .hh-sticker-series-item { flex-wrap: wrap; }
     .hh-sticker-series-meta { flex: 1 1 100%; order: 3; }
@@ -285,10 +293,11 @@
     });
   }
 
-  function open() {
+  function open(opt) {
     prevOverflow = document.documentElement.style.overflow;
-    tab = 'series';
-    openSeries = null;
+    var o = opt && typeof opt === 'object' ? opt : {};
+    tab = o.tab === 'original' ? 'original' : 'series';
+    openSeries = o.series || null;
     layer.hidden = false;
     document.documentElement.style.overflow = 'hidden';
     load();
@@ -300,6 +309,44 @@
     openSeries = null;
   }
 
+  function stripItems() {
+    if (!data) return [];
+    var out = [];
+    var list = data.series || [];
+    for (var i = 0; i < list.length; i++) {
+      var sr = list[i];
+      if (sr && sr.cover) out.push({ url: sr.cover, tab: 'series', series: sr.id, title: sr.title || '表情包系列' });
+    }
+    var orig = (data.original && data.original.files) || [];
+    for (var j = 0; j < orig.length; j++) {
+      if (orig[j] && orig[j].url) out.push({ url: orig[j].url, tab: 'original', title: orig[j].name || '原创形象' });
+    }
+    return out;
+  }
+
+  function renderStrip() {
+    var strip = document.querySelector('.hh-sticker-entry .hh-sticker-strip');
+    if (!strip) return;
+    var items = stripItems();
+    if (!items.length) {
+      strip.innerHTML = '<span class="hh-sticker-stub">表情包正在整理中，敬请期待</span>';
+      return;
+    }
+    var max = 8;
+    var n = Math.min(items.length, max);
+    var html = '';
+    for (var i = 0; i < n; i++) {
+      var it = items[i];
+      html += '<a href="javascript:;" title="' + esc(it.title) + '" data-strip-tab="' + it.tab + '"' +
+        (it.series ? ' data-strip-series="' + esc(it.series) + '"' : '') + '>' +
+        '<img src="' + esc(it.url) + '" alt="' + esc(it.title) + '" loading="lazy" /></a>';
+    }
+    if (items.length > max) {
+      html += '<a class="hh-sticker-more" href="javascript:;" data-strip-all="1">+' + (items.length - max) + '</a>';
+    }
+    strip.innerHTML = html;
+  }
+
   function load() {
     if (data) { render(); return; }
     if (loading) return;
@@ -307,10 +354,11 @@
     body.innerHTML = '<p class="hh-sticker-empty">表情包加载中…</p>';
     fetch(API, { headers: { accept: 'application/json' } })
       .then(function (r) { return r.json(); })
-      .then(function (d) { data = d || {}; loading = false; render(); })
+      .then(function (d) { data = d || {}; loading = false; render(); renderStrip(); })
       .catch(function () {
         loading = false;
         body.innerHTML = '<p class="hh-sticker-empty">表情包暂时加载不了，请稍后再来。</p>';
+        renderStrip();
       });
   }
 
@@ -417,11 +465,24 @@
     if (!head) return;
     var box = document.createElement('div');
     box.className = 'hh-sticker-entry';
-    box.innerHTML = '<div><b>嗨嗨表情包</b><p>原创形象 + 成品系列，免费下载</p></div>' +
-      '<button type="button" class="hh-sticker-btn" data-hh-open>去看看</button>';
-    var btn = box.querySelector('[data-hh-open]');
-    if (btn) btn.addEventListener('click', open);
+    box.innerHTML = '<div class="hh-sticker-entry-head">' +
+        '<div><b>嗨嗨表情包</b><p>原创形象 + 成品系列，免费下载</p></div>' +
+        '<button type="button" class="hh-sticker-btn" data-hh-open>去看看</button>' +
+      '</div>' +
+      '<div class="hh-sticker-strip"></div>';
+    box.addEventListener('click', function (e) {
+      var t = e.target;
+      var a = t && t.closest ? t.closest('[data-hh-open],[data-strip-tab],[data-strip-all]') : null;
+      if (!a || !box.contains(a)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (a.hasAttribute('data-strip-all')) { open({ tab: 'series' }); return; }
+      if (a.hasAttribute('data-hh-open')) { open(null); return; }
+      open({ tab: a.getAttribute('data-strip-tab'), series: a.getAttribute('data-strip-series') || null });
+    });
     head.insertAdjacentElement('afterend', box);
+    renderStrip();
+    if (!data && !loading) load();
   }
 
   var pending = false;
