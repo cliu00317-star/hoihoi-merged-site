@@ -384,14 +384,16 @@ async function listStickerLib() {
   for (const dirName of seriesDirs) {
     const files = await readStickerDir(path.join(STICKER_ROOT, 'series', dirName));
     if (!files.length) continue;
-    const coverName = files.find(n => /^cover\./i.test(n)) || files[0];
+    const coverFile = files.find(n => /^cover\./i.test(n));
+    const items = coverFile ? files.filter(n => n !== coverFile) : files;
+    if (!items.length) continue;
     const title = dirName.replace(/^\d+[-_.\s]*/, '') || dirName;
     result.series.push({
       id: dirName,
       title,
-      count: files.length,
-      cover: stickerUrl('series/' + dirName + '/' + coverName),
-      files: files.map(n => ({ name: n, url: stickerUrl('series/' + dirName + '/' + n) })),
+      count: items.length,
+      cover: stickerUrl('series/' + dirName + '/' + (coverFile || items[0])),
+      files: items.map(n => ({ name: n, url: stickerUrl('series/' + dirName + '/' + n) })),
     });
   }
 
