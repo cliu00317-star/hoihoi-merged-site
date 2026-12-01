@@ -208,5 +208,234 @@
   }
 })();
 </script>
+<!-- ===== 嗨嗨表情包：灵感墙入口 + 底部按钮 + 下载面板 ===== -->
+<div id="hh-sticker" class="hh-sticker-backdrop" hidden>
+  <div class="hh-sticker-panel board-panel" role="dialog" aria-modal="true" aria-label="嗨嗨表情包">
+    <header class="board-head">
+      <div class="hh-sticker-title">
+        <span class="hh-sticker-kicker">HoiHoi Stickers</span>
+        <span class="hh-sticker-name">嗨嗨表情包</span>
+      </div>
+      <button type="button" class="icon-btn hh-sticker-close" aria-label="关闭表情包">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="hh-sticker-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="series" class="is-on">成品表情包</button>
+      <button type="button" role="tab" data-tab="original">原始形象库</button>
+    </div>
+    <div class="hh-sticker-body"></div>
+  </div>
+</div>
+<style>
+  .hh-sticker-backdrop {
+    position: fixed; inset: 0; z-index: 96;
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+    background: rgb(67 53 42 / 0.46); backdrop-filter: blur(4px);
+  }
+  .hh-sticker-backdrop[hidden] { display: none !important; }
+  .hh-sticker-panel { width: min(760px, 100%) !important; max-height: min(88vh, 780px) !important; }
+  .hh-sticker-title { display: flex; flex-direction: column; gap: 2px; margin-right: auto; }
+  .hh-sticker-kicker { font-size: 11px; letter-spacing: 0.16em; color: rgb(169 124 79); }
+  .hh-sticker-name { font-size: 19px; font-weight: 700; color: rgb(67 53 42); }
+  .hh-sticker-tabs { display: flex; gap: 6px; padding: 4px; margin-bottom: 14px; border-radius: 9999px; background: rgb(231 211 182 / 0.55); }
+  .hh-sticker-tabs button { flex: 1; min-height: 34px; border: 0; border-radius: 9999px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: rgb(110 90 71); cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
+  .hh-sticker-tabs button.is-on { background: rgb(253 249 241); color: rgb(67 53 42); box-shadow: 0 2px 8px rgb(67 53 42 / 0.12); }
+  .hh-sticker-note { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: rgb(110 90 71); }
+  .hh-sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+  .hh-sticker-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 14px; background: rgb(253 249 241 / 0.85); border: 1px solid rgb(201 155 106 / 0.35); text-decoration: none; color: rgb(67 53 42); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+  .hh-sticker-cell:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgb(67 53 42 / 0.16); }
+  .hh-sticker-cell img { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 8px; background: rgb(247 232 208 / 0.5); }
+  .hh-sticker-cell span { font-size: 11px; color: rgb(110 90 71); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hh-sticker-series { display: flex; flex-direction: column; gap: 10px; }
+  .hh-sticker-series-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: rgb(253 249 241 / 0.85); border: 1px solid rgb(201 155 106 / 0.35); }
+  .hh-sticker-series-item > img { width: 60px; height: 60px; flex: 0 0 auto; object-fit: contain; border-radius: 12px; background: rgb(247 232 208 / 0.6); }
+  .hh-sticker-series-meta { flex: 1; min-width: 0; }
+  .hh-sticker-series-meta b { display: block; font-size: 14px; color: rgb(67 53 42); }
+  .hh-sticker-series-meta span { font-size: 12px; color: rgb(110 90 71); }
+  .hh-sticker-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 14px; border: 1px solid rgb(201 155 106 / 0.6); border-radius: 9999px; background: rgb(247 232 208); color: rgb(67 53 42); font: inherit; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color 0.2s ease; }
+  .hh-sticker-btn:hover { background: rgb(238 219 189); }
+  .hh-sticker-empty { padding: 34px 10px; margin: 0; text-align: center; font-size: 13px; color: rgb(110 90 71); }
+  .hh-sticker-detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .hh-sticker-back { border: 0; background: transparent; color: rgb(110 90 71); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 10px; border-radius: 8px; }
+  .hh-sticker-back:hover { background: rgb(247 232 208 / 0.8); }
+  .hh-sticker-entry { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, rgb(247 232 208 / 0.92), rgb(232 226 246 / 0.92)); border: 1px dashed rgb(201 155 106 / 0.6); }
+  .hh-sticker-entry > div { flex: 1; min-width: 0; }
+  .hh-sticker-entry b { display: block; font-size: 13px; color: rgb(67 53 42); }
+  .hh-sticker-entry p { margin: 2px 0 0; font-size: 12px; color: rgb(110 90 71); }
+  @media (max-width: 520px) {
+    .hh-sticker-series-item { flex-wrap: wrap; }
+    .hh-sticker-series-meta { flex: 1 1 100%; order: 3; }
+  }
+</style>
+<script>
+(function () {
+  var API = '/api/stickers';
+  var layer = document.getElementById('hh-sticker');
+  var body = layer.querySelector('.hh-sticker-body');
+  var data = null;
+  var loading = false;
+  var tab = 'series';
+  var openSeries = null;
+  var prevOverflow = '';
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function open() {
+    prevOverflow = document.documentElement.style.overflow;
+    layer.hidden = false;
+    document.documentElement.style.overflow = 'hidden';
+    load();
+  }
+
+  function close() {
+    layer.hidden = true;
+    document.documentElement.style.overflow = prevOverflow;
+    openSeries = null;
+  }
+
+  function load() {
+    if (data) { render(); return; }
+    if (loading) return;
+    loading = true;
+    body.innerHTML = '<p class="hh-sticker-empty">表情包加载中…</p>';
+    fetch(API, { headers: { accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { data = d || {}; loading = false; render(); })
+      .catch(function () {
+        loading = false;
+        body.innerHTML = '<p class="hh-sticker-empty">表情包暂时加载不了，请稍后再来。</p>';
+      });
+  }
+
+  function render() {
+    if (!data) return;
+    var tabs = layer.querySelectorAll('.hh-sticker-tabs button');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('is-on', tabs[i].getAttribute('data-tab') === tab);
+    if (tab === 'original') return renderOriginal();
+    return renderSeries();
+  }
+
+  function zipHref(target) {
+    return API + '/zip?target=' + encodeURIComponent(target);
+  }
+
+  function cells(files) {
+    return files.map(function (f) {
+      return '<a class="hh-sticker-cell" href="' + f.url + '" download="' + esc(f.name) + '" title="下载 ' + esc(f.name) + '">' +
+        '<img src="' + f.url + '" alt="' + esc(f.name) + '" loading="lazy">' +
+        '<span>' + esc(f.name) + '</span></a>';
+    }).join('');
+  }
+
+  function renderSeries() {
+    var list = data.series || [];
+    if (openSeries) {
+      var cur = null;
+      for (var i = 0; i < list.length; i++) if (list[i].id === openSeries) cur = list[i];
+      if (!cur) { openSeries = null; return renderSeries(); }
+      body.innerHTML =
+        '<div class="hh-sticker-detail-head">' +
+          '<button type="button" class="hh-sticker-back" data-act="back">← 全部系列</button>' +
+          '<b style="font-size:14px;">' + esc(cur.title) + '</b>' +
+          '<a class="hh-sticker-btn" style="margin-left:auto;" href="' + zipHref('series/' + cur.id) + '" download>下载整包（' + cur.count + ' 张）</a>' +
+        '</div>' +
+        '<p class="hh-sticker-note">点任意一张可单独下载，也可以整包带走。</p>' +
+        '<div class="hh-sticker-grid">' + cells(cur.files) + '</div>';
+      return;
+    }
+    if (!list.length) {
+      body.innerHTML = '<p class="hh-sticker-empty">成品表情包正在制作中，敬请期待。</p>';
+      return;
+    }
+    body.innerHTML =
+      '<p class="hh-sticker-note">按系列整理，点「查看」看这一组的全部表情，也可以直接整包下载。</p>' +
+      '<div class="hh-sticker-series">' + list.map(function (s) {
+        return '<div class="hh-sticker-series-item">' +
+          '<img src="' + s.cover + '" alt="' + esc(s.title) + '" loading="lazy">' +
+          '<div class="hh-sticker-series-meta"><b>' + esc(s.title) + '</b><span>' + s.count + ' 张 · 透明底 PNG</span></div>' +
+          '<button type="button" class="hh-sticker-btn" data-act="open" data-id="' + esc(s.id) + '">查看</button>' +
+          '<a class="hh-sticker-btn" href="' + zipHref('series/' + s.id) + '" download>整包</a>' +
+        '</div>';
+      }).join('') + '</div>';
+  }
+
+  function renderOriginal() {
+    var o = data.original || { count: 0, files: [] };
+    if (!o.count) {
+      body.innerHTML = '<p class="hh-sticker-empty">原始形象库正在整理中，敬请期待。</p>';
+      return;
+    }
+    body.innerHTML =
+      '<p class="hh-sticker-note">原始形象素材（透明底），可自由下载用于自制表情包、头像或二创。使用时请保留「嗨嗨 HoiHoi」署名，不要商用转售。</p>' +
+      '<div class="hh-sticker-detail-head"><a class="hh-sticker-btn" href="' + zipHref('original') + '" download>下载全部（' + o.count + ' 张）</a></div>' +
+      '<div class="hh-sticker-grid">' + cells(o.files) + '</div>';
+  }
+
+  layer.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t === layer) return close();
+    var el = t && t.closest ? t.closest('[data-tab], [data-act], .hh-sticker-close') : null;
+    if (!el) return;
+    var tabName = el.getAttribute('data-tab');
+    if (tabName) { tab = tabName; openSeries = null; return render(); }
+    if (el.classList.contains('hh-sticker-close')) return close();
+    var act = el.getAttribute('data-act');
+    if (act === 'back') { openSeries = null; return render(); }
+    if (act === 'open') { openSeries = el.getAttribute('data-id'); return render(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !layer.hidden) close();
+  });
+
+  function injectButton() {
+    var nav = document.querySelector('.bottom-actions');
+    if (!nav || nav.querySelector('[data-hh-sticker]')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bottom-action';
+    b.setAttribute('data-hh-sticker', '1');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none">' +
+      '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>' +
+      '<path d="M8.4 14.6c1 1.3 2.2 1.9 3.6 1.9s2.6-.6 3.6-1.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<circle cx="9.2" cy="10" r="1.15" fill="currentColor"/><circle cx="14.8" cy="10" r="1.15" fill="currentColor"/></svg>' +
+      '<span>表情包</span>';
+    b.addEventListener('click', open);
+    nav.appendChild(b);
+  }
+
+  function injectEntry(panel) {
+    if (panel.querySelector('.hh-sticker-entry')) return;
+    var head = panel.querySelector('.board-head');
+    if (!head) return;
+    var box = document.createElement('div');
+    box.className = 'hh-sticker-entry';
+    box.innerHTML = '<div><b>嗨嗨表情包</b><p>原创形象 + 成品系列，免费下载</p></div>' +
+      '<button type="button" class="hh-sticker-btn" data-hh-open>去看看</button>';
+    var btn = box.querySelector('[data-hh-open]');
+    if (btn) btn.addEventListener('click', open);
+    head.insertAdjacentElement('afterend', box);
+  }
+
+  var pending = false;
+  var obs = new MutationObserver(function () {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      injectButton();
+      var p = document.querySelector('.ideas-panel');
+      if (p) injectEntry(p);
+    });
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+  injectButton();
+})();
+</script>
 </body>
 </html>
