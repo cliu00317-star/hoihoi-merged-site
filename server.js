@@ -347,6 +347,153 @@ function requireDb() {
   }
 }
 
+/* ---------------- 表情包素材库（静态目录 + 动态清单 / 打包下载） ---------------- */
+
+const STICKER_ROOT = path.join(ROOT, 'treehouse', 'stickers');
+const STICKER_IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.apng', '.avif']);
+const isStickerImg = name => STICKER_IMG_EXT.has(path.extname(name).toLowerCase());
+const stickerUrl = rel => '/treehouse/stickers/' + rel.split('/').map(encodeURIComponent).join('/');
+
+async function readStickerDir(dir) {
+  try {
+    const list = await fs.promises.readdir(dir, { withFileTypes: true });
+    return list
+      .filter(d => d.isFile() && isStickerImg(d.name))
+      .map(d => d.name)
+      .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true }));
+  } catch {
+    return [];
+  }
+}
+
+async function listStickerLib() {
+  const result = { original: { count: 0, files: [] }, series: [] };
+
+  const originFiles = await readStickerDir(path.join(STICKER_ROOT, 'original'));
+  result.original.count = originFiles.length;
+  result.original.files = originFiles.map(n => ({ name: n, url: stickerUrl('original/' + n) }));
+
+  let seriesDirs = [];
+  try {
+    seriesDirs = (await fs.promises.readdir(path.join(STICKER_ROOT, 'series'), { withFileTypes: true }))
+      .filter(d => d.isDirectory())
+      .map(d => d.name)
+      .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true }));
+  } catch { /* series 目录不存在时返回空 */ }
+
+  for (const dirName of seriesDirs) {
+    const files = await readStickerDir(path.join(STICKER_ROOT, 'series', dirName));
+    if (!files.length) continue;
+    const coverName = files.find(n => /^cover\./i.test(n)) || files[0];
+    const title = dirName.replace(/^\d+[-_.\s]*/, '') || dirName;
+    result.series.push({
+      id: dirName,
+      title,
+      count: files.length,
+      cover: stickerUrl('series/' + dirName + '/' + coverName),
+      files: files.map(n => ({ name: n, url: stickerUrl('series/' + dirName + '/' + n) })),
+    });
+  }
+
+  return result;
+}
+
+function buildStickerZip(entries) {
+  const crc32Of = buf => (require('zlib').crc32(buf) >>> 0);
+  const parts = [];
+  const central = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const data = entry.data;
+    const crc = crc32Of(data);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0x21, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+
+    const cen = Buffer.alloc(46);
+    cen.writeUInt32LE(0x02014b50, 0);
+    cen.writeUInt16LE(20, 4);
+    cen.writeUInt16LE(20, 6);
+    cen.writeUInt16LE(0x0800, 8);
+    cen.writeUInt16LE(0, 10);
+    cen.writeUInt16LE(0, 12);
+    cen.writeUInt16LE(0x21, 14);
+    cen.writeUInt32LE(crc, 16);
+    cen.writeUInt32LE(data.length, 20);
+    cen.writeUInt32LE(data.length, 24);
+    cen.writeUInt16LE(nameBuf.length, 28);
+    cen.writeUInt16LE(0, 30);
+    cen.writeUInt16LE(0, 32);
+    cen.writeUInt16LE(0, 34);
+    cen.writeUInt16LE(0, 36);
+    cen.writeUInt32LE(0, 38);
+    cen.writeUInt32LE(offset, 42);
+
+    parts.push(local, nameBuf, data);
+    central.push(cen, nameBuf);
+    offset += 30 + nameBuf.length + data.length;
+  }
+
+  const centralBuf = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...parts, centralBuf, end]);
+}
+
+async function collectStickerFiles(dir, prefix, out) {
+  const items = await fs.promises.readdir(dir, { withFileTypes: true });
+  for (const item of items) {
+    const full = path.join(dir, item.name);
+    if (item.isDirectory()) await collectStickerFiles(full, prefix + item.name + '/', out);
+    else if (isStickerImg(item.name)) out.push({ name: prefix + item.name, data: await fs.promises.readFile(full) });
+  }
+}
+
+async function sendStickerZip(res, target) {
+  const clean = String(target || 'original').replace(/\\/g, '/').replace(/\.\.+/g, '');
+  const dir = path.join(STICKER_ROOT, clean);
+  if (!dir.startsWith(STICKER_ROOT + path.sep)) throw Object.assign(new Error('非泊路径'), { status: 400 });
+
+  const entries = [];
+  try {
+    await collectStickerFiles(dir, '', entries);
+  } catch {
+    throw Object.assign(new Error('素材目录不存在'), { status: 404 });
+  }
+  if (!entries.length) throw Object.assign(new Error('该库暂无素材'), { status: 404 });
+
+  const zip = buildStickerZip(entries);
+  const baseName = clean === 'original' ? 'HoiHoi-原始形象库' : (clean.split('/').pop() || 'stickers');
+  res.writeHead(200, {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(baseName + '.zip'),
+    'Content-Length': zip.length,
+    'Cache-Control': 'public, max-age=600',
+  });
+  res.end(zip);
+}
+
+
 async function handleApi(req, res, pathname, query) {
   const method = req.method.toUpperCase();
   requireDb();
@@ -575,6 +722,14 @@ async function handleApi(req, res, pathname, query) {
     const { rows } = await pool.query('delete from treehouse_media where id = $1 returning file_key', [m[1]]);
     if (rows.length) await pool.query('delete from treehouse_files where id = $1', [rows[0].file_key]);
     return json(res, 200, { ok: true });
+  }
+
+  /* 表情包素材库：清单 + 打包下载 */
+  if (pathname === '/api/stickers' && method === 'GET') {
+    return json(res, 200, await listStickerLib());
+  }
+  if (pathname === '/api/stickers/zip' && method === 'GET') {
+    return await sendStickerZip(res, query.target);
   }
 
   return json(res, 404, { error: '接口不存在' });
