@@ -12,12 +12,87 @@
       content="欢迎走进嗨嗨奇妙屋：HoiHoi Wonder House 双层魔法树屋，上层创意工作坊，下层会客厅。和小动物们聊聊，浏览活动回顾与灵感墙创意投稿，体验投影与壁炉互动。"
     />
     <meta name="theme-color" content="#FAF3E7" />
-    <link rel="preconnect" href="https://fonts.googleapis.cn" />
-    <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin />
     <title>嗨嗨奇妙屋 · HoiHoi Wonder House</title>
     <script type="module" crossorigin src="./assets/index-zb1elEoD.js?v=3"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DMFzCFqG.css?v=3">
   <script>try{if(sessionStorage.getItem('hh-transit')==='1')document.documentElement.classList.add('hh-entering');}catch(e){}</script>
+<style>
+  /* 性能：不可见时停掉光圈层的高开销 blur 动画 */
+  #hh-transit:not(.hh-in):not(.hh-out) .hh-t-ring { animation-play-state: paused; }
+  #hh-transit:not(.hh-in):not(.hh-out) .hh-t-ring,
+  #hh-transit:not(.hh-in):not(.hh-out) .hh-t-glow { visibility: hidden; }
+  /* 性能：窄屏关掉 backdrop-filter，改用近似纯色，滚动更顺 */
+  @media (max-width: 820px) {
+    .glass-panel, .season-panel, footer {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    .glass-panel, .season-panel { background-color: rgba(255, 250, 240, 0.92) !important; }
+  }
+</style>
+<script>
+(function () {
+  var CAN_WEBP = (function () {
+    try { return document.createElement('canvas').toDataURL('image/webp').indexOf('data:image/webp') === 0; }
+    catch (e) { return false; }
+  })();
+  var WEBP_RE = /(chapter-[1-4]|beaver-full|hat-transparent|treehouse-occupied-D-IKvluu)\.png/;
+  function toWebp(v) { return typeof v === 'string' && WEBP_RE.test(v) ? v.replace(WEBP_RE, '$1.webp') : v; }
+
+  /* 早期拦截：在 React 写入 src 的瞬间就换成 webp，避免重复下载原图 */
+  if (CAN_WEBP) {
+    try {
+      var sa = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (n, v) {
+        if (n === 'src' || n === 'srcset') v = toWebp(v);
+        return sa.call(this, n, v);
+      };
+    } catch (e) {}
+    try {
+      var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+      if (d && d.set) {
+        Object.defineProperty(HTMLImageElement.prototype, 'src', {
+          configurable: true, enumerable: d.enumerable, get: d.get,
+          set: function (v) { return d.set.call(this, toWebp(v)); }
+        });
+      }
+    } catch (e) {}
+  }
+
+  function tune() {
+    var i, list;
+    list = document.querySelectorAll('img:not([data-hh-perf])');
+    for (i = 0; i < list.length; i++) {
+      var im = list[i];
+      im.setAttribute('data-hh-perf', '1');
+      if (!im.hasAttribute('loading')) im.setAttribute('loading', 'lazy');
+      if (!im.hasAttribute('decoding')) im.setAttribute('decoding', 'async');
+      if (CAN_WEBP) {
+        var src = im.getAttribute('src') || '';
+        if (WEBP_RE.test(src)) im.setAttribute('src', src.replace(WEBP_RE, '$1.webp'));
+      }
+    }
+    list = document.querySelectorAll('audio:not([data-hh-perf])');
+    for (i = 0; i < list.length; i++) {
+      list[i].setAttribute('data-hh-perf', '1');
+      if (!list[i].hasAttribute('preload')) list[i].setAttribute('preload', 'none');
+    }
+  }
+
+  tune();
+  [60, 400, 1200, 2600, 5000].forEach(function (d) { setTimeout(tune, d); });
+  var t = null;
+  function later(ms) {
+    if (t) return;
+    t = setTimeout(function () { t = null; tune(); }, ms);
+  }
+  window.addEventListener('scroll', function () { later(500); }, { passive: true });
+  try {
+    new MutationObserver(function () { later(300); })
+      .observe(document.documentElement, { childList: true, subtree: true });
+  } catch (e) {}
+})();
+</script>
 </head>
   <body>
     <div id="app"></div>

@@ -351,6 +351,7 @@ function cacheControlFor(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.html') return 'no-cache, must-revalidate';
   if (filePath.includes('/assets/') && /-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(filePath)) return 'public, max-age=31536000, immutable';
+  if (/\.(png|jpe?g|webp|gif|svg|ico|woff2?|ttf)$/i.test(ext)) return 'public, max-age=31536000, immutable';
   return 'public, max-age=3600';
 }
 
